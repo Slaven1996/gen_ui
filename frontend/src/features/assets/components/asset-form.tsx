@@ -22,6 +22,7 @@ import { ASSET_TYPE } from '@/lib/labels';
 import { useSaveAsset } from '../api/mutations';
 import { fromAsset, withPrefill, type AssetFormState } from '../lib/asset-form-state';
 import { AssetSelect } from './asset-select';
+import { LocationPicker } from './location-picker';
 
 /**
  * The asset form: the dialog's header, fields and button. The pages show it
@@ -148,6 +149,14 @@ export function AssetForm({
         <Field id={`${id}-lng`} label="Longitude" hint={was('longitude')} error={errors.longitude && 'Between -180 and 180'}>
           <Input id={`${id}-lng`} type="number" step="any" value={form.longitude} onChange={(event) => set('longitude', event.target.value)} />
         </Field>
+      </div>
+      <div className="space-y-1.5">
+        <LocationPicker
+          latitude={form.latitude}
+          longitude={form.longitude}
+          onChange={(latitude, longitude) => setForm((current) => ({ ...current, latitude, longitude }))}
+        />
+        <p className="text-xs text-muted-foreground">Click the map or drag the pin to set the coordinates.</p>
       </div>
       <div className="flex items-center gap-2">
         <Switch id={`${id}-active`} checked={form.isActive} onCheckedChange={(checked) => set('isActive', checked)} />

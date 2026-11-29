@@ -4,7 +4,7 @@ A dashboard app that combines classic CRUD screens with **Generative UI**: an AI
 
 | Layer | Stack |
 |---|---|
-| Frontend (`/frontend`) | React 19, Vite 8 (client-side rendering), TanStack Router (file-based) + Query + Table, shadcn/ui (Radix, Tailwind v4), Recharts, `@ai-sdk/react` + `react-markdown`, `next-themes`, axios, Socket.IO client |
+| Frontend (`/frontend`) | React 19, Vite 8 (client-side rendering), TanStack Router (file-based) + Query + Table, shadcn/ui (Radix, Tailwind v4), Recharts, Leaflet (`react-leaflet`, OpenStreetMap tiles), `@ai-sdk/react` + `react-markdown`, `next-themes`, axios, Socket.IO client |
 | Backend (`/backend`) | NestJS 12 (ESM), Prisma 7 + PostgreSQL 17, Passport JWT + argon2, Vercel AI SDK 7 (`@ai-sdk/anthropic`), WebSockets (`@nestjs/websockets` + Socket.IO), `@nestjs/schedule`, OpenAPI via `@nestjs/swagger` |
 | Shared (`/packages/shared`) | Zod schemas and types used by both sides: DTOs and the Generative UI tool contracts |
 
@@ -97,7 +97,7 @@ The app monitors a small water utility (the seed data): a tree of **assets** (re
 | `/alarm-rules` | `/api/alarm-definitions` | Threshold rules on tags (admins edit); a click on a rule opens its details |
 | `/logbook` | `/api/logbook` | Operator notes, maintenance, shift handovers — and system events |
 | `/shifts` | `/api/shifts/*` | Shift calendar (month, week, day), staffing gaps, shift templates, who is on duty now |
-| `/assets`, `/assets/:id` | `/api/assets` | The asset tree; an asset page is built from embedded, pre-filtered views |
+| `/assets`, `/assets/:id` | `/api/assets` | The asset tree; an asset page is built from embedded, pre-filtered views. The asset form has a map for its coordinates: a click or dragging the pin fills latitude and longitude, and typed values move the pin (its OpenStreetMap tiles need internet, the fields work without it) |
 | `/devices`, `/tags` | `/api/devices`, `/api/tags` | RTUs/PLCs/sensors and their datapoints with live values; a click on a row opens every detail of that device or tag |
 | `/graphs` | `/api/telemetry/series`, `/stats` | Trend explorer: up to 8 tags, server-side buckets, one chart per unit |
 | `/audit` | `/api/audit-logs` | Who changed what (admins) |
