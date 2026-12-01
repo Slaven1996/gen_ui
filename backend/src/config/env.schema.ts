@@ -1,4 +1,4 @@
-import { isTimeZone } from '@gen-ui/shared';
+import { isTimeZone, MAX_CONTEXT_LIMIT } from '@gen-ui/shared';
 import { z } from 'zod';
 
 /** Treat empty env values (`FOO=`) as "not set". */
@@ -60,6 +60,8 @@ export const EnvSchema = z
     // At most Claude Haiku 5.5's own limit per model call.
     AI_MAX_OUTPUT_TOKENS: int(64_000, 256, 128_000),
     AI_MAX_STEPS: int(10, 1, 20),
+    /** Tokens a chat may hold; once an answer reaches it, the chat takes no more questions. At most MAX_CONTEXT_LIMIT. */
+    AI_CONTEXT_LIMIT: int(MAX_CONTEXT_LIMIT, 10_000, MAX_CONTEXT_LIMIT),
     AI_SEND_REASONING: booleanFlag(true),
     /**
      * The longest device, tag or alarm rule list the assistant's prompt carries; a longer one

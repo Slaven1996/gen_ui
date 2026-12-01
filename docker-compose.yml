@@ -74,6 +74,8 @@ services:
       AI_MAX_OUTPUT_TOKENS: ${AI_MAX_OUTPUT_TOKENS:-64000}
       # Max model↔tool round-trips per chat request.
       AI_MAX_STEPS: ${AI_MAX_STEPS:-15}
+      # Tokens a chat may hold (at most 100000); then the user starts a new chat.
+      AI_CONTEXT_LIMIT: ${AI_CONTEXT_LIMIT:-100000}
       AI_SEND_REASONING: ${AI_SEND_REASONING:-true}
       # Longest device, tag or alarm rule list put in the prompt; a longer one is looked up.
       AI_PICK_LIST_INLINE_MAX: ${AI_PICK_LIST_INLINE_MAX:-100}

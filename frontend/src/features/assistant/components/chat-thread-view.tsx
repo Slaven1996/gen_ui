@@ -7,9 +7,11 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { useChatActions } from '../hooks/use-chat-actions';
-import { describeChatError } from '../lib/chat-errors';
+import { describeChatError, isChatFullError } from '../lib/chat-errors';
+import { contextShare, NEARLY_FULL } from '../lib/context-usage';
 import { isVisiblePart } from '../lib/visible-parts';
 import { setGenerateUi, useGenerateUi } from '../store/assistant-preferences';
+import { ChatLimitNotice } from './chat-limit-notice';
 import { ChatMessage } from './chat-message';
 import { ContextMeter } from './context-meter';
 import { ModelSettings } from './model-settings';
@@ -28,6 +30,12 @@ export function ChatThreadView({ chat, onSent }: { chat: Chat<GenUIMessage>; onS
   const thinking =
     status === 'submitted' ||
     (status === 'streaming' && !(last?.role === 'assistant' && last.parts.some(isVisiblePart)));
+  // Full: the latest answer reached the limit, or the server refused a question
+  // as full (its limit was lowered since that answer was measured).
+  const share = contextShare(messages);
+  const fullError = error !== undefined && isChatFullError(error);
+  const full = fullError || (share ?? 0) >= 1;
+  const nearlyFull = !full && (share ?? 0) >= NEARLY_FULL;
 
   useEffect(() => {
     const element = scrollRef.current;
@@ -74,7 +82,7 @@ export function ChatThreadView({ chat, onSent }: { chat: Chat<GenUIMessage>; onS
 
         {thinking && <p className="text-xs text-muted-foreground">Thinking…</p>}
 
-        {error && (
+        {error && !fullError && (
           <div className="space-y-2 rounded-md border border-destructive/40 px-3 py-2 text-sm" role="alert">
             <p className="text-destructive">{describeChatError(error)}</p>
             <Button
@@ -94,7 +102,7 @@ export function ChatThreadView({ chat, onSent }: { chat: Chat<GenUIMessage>; onS
       <div className="space-y-2 border-t p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <ModelSettings />
-          <ContextMeter messages={messages} />
+          {share !== undefined && <ContextMeter share={share} />}
         </div>
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -116,26 +124,32 @@ export function ChatThreadView({ chat, onSent }: { chat: Chat<GenUIMessage>; onS
           </Button>
         </div>
 
-        <form onSubmit={onSubmit} className="flex items-end gap-2">
-          <Textarea
-            value={input}
-            onChange={(event) => setInput(event.target.value)}
-            onKeyDown={onKeyDown}
-            placeholder="Ask the assistant…"
-            aria-label="Message the assistant"
-            rows={1}
-            className="max-h-40 min-h-10 resize-none"
-          />
-          {busy ? (
-            <Button type="button" size="icon" variant="outline" onClick={() => void stop()} aria-label="Stop generating">
-              <Square />
-            </Button>
-          ) : (
-            <Button type="submit" size="icon" disabled={!input.trim()} aria-label="Send message">
-              <ArrowUp />
-            </Button>
-          )}
-        </form>
+        {nearlyFull && <ChatLimitNotice full={false} />}
+
+        {full && !busy ? (
+          <ChatLimitNotice full />
+        ) : (
+          <form onSubmit={onSubmit} className="flex items-end gap-2">
+            <Textarea
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              onKeyDown={onKeyDown}
+              placeholder="Ask the assistant…"
+              aria-label="Message the assistant"
+              rows={1}
+              className="max-h-40 min-h-10 resize-none"
+            />
+            {busy ? (
+              <Button type="button" size="icon" variant="outline" onClick={() => void stop()} aria-label="Stop generating">
+                <Square />
+              </Button>
+            ) : (
+              <Button type="submit" size="icon" disabled={!input.trim()} aria-label="Send message">
+                <ArrowUp />
+              </Button>
+            )}
+          </form>
+        )}
       </div>
 
       {dialogs}

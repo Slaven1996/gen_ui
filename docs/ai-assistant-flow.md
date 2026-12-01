@@ -74,7 +74,7 @@ flowchart TD
     KEY{"ANTHROPIC_API_KEY set?"}
     E503["503 · AI is not configured"]
     HIST["ConversationsService.messages(id, user)<br/>another user's id → 404"]
-    MERGE["submit: append the message<br/>regenerate: drop a trailing answer<br/>max 200 messages"]
+    MERGE["submit: append the message<br/>regenerate: drop a trailing answer<br/>full chat → 400 CHAT_FULL, question not saved:<br/>200 messages, or the latest answer reached AI_CONTEXT_LIMIT tokens"]
     VAL["safeValidateUIMessages against the tool schemas<br/>last message must be the user's<br/>it gets metadata.createdAt = now (also on Try again)"]
     SAVE1["ConversationsService.start: save the conversation<br/>the question survives a failed model call<br/>a new chat: its row is created, titled with the question,<br/>and Claude Haiku writes it a short title meanwhile"]
     PROMPT["buildInstructions<br/>the standing instructions (an admin's from assistant_instructions, else DEFAULT_INSTRUCTIONS):<br/>generic rules + app map + guardrails (English/Serbian only, off-topic)<br/>+ components or text-only section<br/>+ every asset and active person with ids (the dropdowns' choices)<br/>+ with components on: the forms section, the lists the offered forms take:<br/>for admins every device, tag and alarm rule, for everyone their own latest logbook entries, with ids<br/>+ with components off: the role's forms by title, and the switch that opens them<br/>+ the forms the role can't open, and which role can<br/>+ the user's name and role<br/>three system blocks: rules + session note + format + forms (cached) · pick lists (cached) · user<br/>no clock: that would change every minute and lose the cached history after it"]
@@ -118,7 +118,7 @@ flowchart TD
   RES -- "next step: results go back to Claude" --> LLM
 
   subgraph BE3["5 · Backend: stream and save"]
-    UIS["toUIMessageStream<br/>message ids · metadata: model, effort, createdAt, generateUi, finishReason,<br/>contextTokens after each model call (the context meter)"]
+    UIS["toUIMessageStream<br/>message ids · metadata: model, effort, createdAt, generateUi, finishReason,<br/>contextTokens + contextLimit after each model call (the context meter)"]
     SSE["pipeUIMessageStreamToResponse<br/>Server-Sent Events"]
     ONEND["onEnd: save the full conversation (finish: never re-creates a deleted chat)<br/>also after Stop or a closed tab<br/>a tool call cut off mid-run is saved as stopped<br/>a new chat: its title, unless the user renamed it<br/>the response ends after this"]
     UIS --> SSE
@@ -373,7 +373,7 @@ The system prompt changes only for a new pick list. TypeScript fails the build i
 | Model, effort, components toggle | `frontend/src/features/assistant/store/assistant-preferences.ts` |
 | Open, send, delete, auth: every chat shown in this tab | `frontend/src/features/assistant/store/chat-store.ts` |
 | The chats in the sidebar: list, rename, delete | `frontend/src/features/assistant/components/chat-nav.tsx`, `chat-nav-item.tsx`, `rename-chat-dialog.tsx`, `hooks/use-chat-actions.tsx`, `api/` |
-| Thread, effort picker (a model picker too with more than one model), context meter, toolbar, composer | `frontend/src/features/assistant/components/chat-thread.tsx`, `chat-thread-view.tsx`, `model-settings.tsx`, `context-meter.tsx` |
+| Thread, effort picker (a model picker too with more than one model), context meter, nearly-full / full notice, toolbar, composer | `frontend/src/features/assistant/components/chat-thread.tsx`, `chat-thread-view.tsx`, `model-settings.tsx`, `context-meter.tsx`, `chat-limit-notice.tsx`; `lib/context-usage.ts` |
 | Render parts, Markdown | `frontend/src/features/assistant/components/chat-message.tsx`, `message-markdown.tsx`, `message-reasoning.tsx` |
 | Tool → component registry | `frontend/src/features/assistant/lib/tool-renderers.ts`, the bodies in `components/tool-bodies/`, drawn by `components/tool-part-view.tsx`; shared types in `types.ts` |
 | Form tools: the form in the answer, its states, recording the outcome | `frontend/src/features/assistant/lib/form-renderers.ts`, the bodies in `components/form-bodies/`, `components/form-part-view.tsx`, `hooks/use-record-form-outcome.ts`, `frontend/src/components/inline-dialog.tsx` |

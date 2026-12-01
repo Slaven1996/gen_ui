@@ -14,8 +14,10 @@ import {
 import type { ServerResponse } from 'node:http';
 import {
   ASSISTANT_MODELS,
+  CHAT_FULL_CODE,
   DEFAULT_EFFORT,
   isHelperToolPart,
+  latestContextSize,
   MAX_CONVERSATION_MESSAGES,
   type ChatRequest,
   type Effort,
@@ -48,7 +50,8 @@ import { buildInstructions, withSessionStamps } from './system-prompt.js';
  *  1 [app] Load the saved conversation (none yet for a new chat: its id
  *          comes from the browser) and add the new question, with the time
  *          it is asked.
- *  2 [app] Validate all of it against the tool contracts.
+ *  2 [app] Validate all of it against the tool contracts. A full chat (its
+ *          latest answer reached AI_CONTEXT_LIMIT tokens) is refused here.
  *  3 [app] Save it, so the question survives a failed model call. A new
  *          chat's row is created here, titled with the question.
  *     [AI] For a new chat, Claude Haiku writes a short title meanwhile
@@ -179,6 +182,13 @@ export class AiService {
     // 1–3 [app] The conversation this turn continues: extended, validated, saved.
     const stored = await this.conversations.messages(request.id, user.id);
     const messages = askedNow(await validate(nextHistory(stored, request), tools));
+    // A full chat takes no more questions, and the refused one isn't saved. The
+    // latest answer's size is what this question would add to; the real window
+    // is far larger, so going past the limit by one answer is safe.
+    const contextLimit = this.config.get('AI_CONTEXT_LIMIT');
+    const size = latestContextSize(messages);
+    console.log('context limit ', contextLimit, 'latest context size ', size?.tokens, 'messages ', messages.length);
+    if (size && size.tokens >= contextLimit) throw chatFull();
     await this.conversations.start(request.id, user.id, messages);
 
     // [AI] A new chat's title, written while the answer streams; saved in step 9.
@@ -235,11 +245,13 @@ export class AiService {
           return { model: request.model, effort, createdAt: Date.now(), generateUi: request.generateUi };
         }
         if (part.type === 'finish') return { finishReason: part.finishReason };
-        // After each model call, how full the context is: what it was sent (cached or not) plus
-        // what it wrote. Each call overrides the last, so the answer keeps its latest one.
+        // After each model call, how full the chat is: what it was sent (cached or not) plus
+        // what it wrote, against the limit. Each call overrides the last, so the answer keeps its latest one.
         if (part.type === 'finish-step') {
           const { inputTokens, outputTokens } = part.usage;
-          return inputTokens === undefined ? undefined : { contextTokens: inputTokens + (outputTokens ?? 0) };
+          return inputTokens === undefined
+            ? undefined
+            : { contextTokens: inputTokens + (outputTokens ?? 0), contextLimit };
         }
         return undefined;
       },
@@ -334,11 +346,21 @@ function nextHistory(stored: GenUIMessage[], request: ChatRequest): unknown[] {
   return sameId ? [...stored.slice(0, -1), request.message] : [...stored, request.message];
 }
 
+/**
+ * The refusal of a question in a full chat (too many messages, or its latest
+ * answer reached AI_CONTEXT_LIMIT). Its `code` lets the browser offer a new chat.
+ */
+function chatFull(): BadRequestException {
+  return new BadRequestException({
+    statusCode: 400,
+    message: 'This chat is full. Start a new chat to continue.',
+    code: CHAT_FULL_CODE,
+  });
+}
+
 /** Deep-checks the whole conversation against the tool schemas and the house rules. */
 async function validate(messages: unknown[], tools: AiToolSet): Promise<GenUIMessage[]> {
-  if (messages.length > MAX_CONVERSATION_MESSAGES) {
-    throw new BadRequestException('This conversation is full. Start a new chat to go on.');
-  }
+  if (messages.length > MAX_CONVERSATION_MESSAGES) throw chatFull();
   const validated = await safeValidateUIMessages<GenUIMessage>({ messages, tools });
   if (!validated.success) {
     throw new BadRequestException(

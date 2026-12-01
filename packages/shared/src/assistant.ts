@@ -63,14 +63,13 @@ import { LastSignInFilterSchema, UserStatusSchema } from './users.js';
  * more, and a harder question gets a higher effort level instead. With more
  * than one model the chat shows a model picker. Models with `effort` think
  * adaptively and take an effort level; the server would send a model without
- * it neither option. `contextWindow`: how many tokens one model call can hold,
- * what it is sent plus what it writes (the chat's context meter).
+ * it neither option.
  */
 export const AssistantModelSchema = z.enum(['claude-haiku-5-5']);
 export type AssistantModel = z.infer<typeof AssistantModelSchema>;
 
-export const ASSISTANT_MODELS: Record<AssistantModel, { label: string; effort: boolean; contextWindow: number }> = {
-  'claude-haiku-5-5': { label: 'Claude Haiku 5.5', effort: true, contextWindow: 1_000_000 },
+export const ASSISTANT_MODELS: Record<AssistantModel, { label: string; effort: boolean }> = {
+  'claude-haiku-5-5': { label: 'Claude Haiku 5.5', effort: true },
 };
 /** The model the chat starts on, and the one the server uses when a request names none. */
 export const DEFAULT_ASSISTANT_MODEL: AssistantModel = 'claude-haiku-5-5';
@@ -90,6 +89,18 @@ export const DEFAULT_EFFORT: Effort = 'off';
 
 /** A saved conversation holds at most this many messages; then the user starts a new chat. */
 export const MAX_CONVERSATION_MESSAGES = 200;
+
+/**
+ * The most tokens a chat may hold (`AI_CONTEXT_LIMIT`, and its default):
+ * once an answer's `contextTokens` reach the limit, the server takes no more
+ * questions in that chat. Far below Claude Haiku 5.5's 1M window, because
+ * past 100K tokens a request is billed at a higher rate, and a long chat is
+ * slower and answers worse.
+ */
+export const MAX_CONTEXT_LIMIT = 100_000;
+
+/** The error `code` of a question refused because its chat is full: the browser offers a new chat instead of Try again. */
+export const CHAT_FULL_CODE = 'CHAT_FULL';
 
 /**
  * Envelope for POST /ai/chat. The server keeps the conversation, so a request
@@ -2235,6 +2246,19 @@ export interface GenUIMetadata {
    * those it wrote. Set after each tool round; older answers have none.
    */
   contextTokens?: number;
+  /** The chat's limit (`AI_CONTEXT_LIMIT`) when `contextTokens` was measured; older answers have none. */
+  contextLimit?: number;
 }
 
 export type GenUIMessage = UIMessage<GenUIMetadata, Record<string, never>, GenUITools>;
+
+/**
+ * How full a chat is: the latest answer's `contextTokens` and the limit it
+ * was measured against (`MAX_CONTEXT_LIMIT` for answers older than the
+ * limit). `undefined` until an answer has a size.
+ */
+export function latestContextSize(messages: GenUIMessage[]): { tokens: number; limit: number } | undefined {
+  const metadata = messages.findLast((message) => message.metadata?.contextTokens !== undefined)?.metadata;
+  if (metadata?.contextTokens === undefined) return undefined;
+  return { tokens: metadata.contextTokens, limit: metadata.contextLimit ?? MAX_CONTEXT_LIMIT };
+}

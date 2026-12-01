@@ -66,7 +66,7 @@ export class AiController {
   })
   @ApiErrorResponse(
     400,
-    'The envelope is malformed (for example an unknown `model`), a message fails the tool contract, or the conversation is full.',
+    'The envelope is malformed (for example an unknown `model`), a message fails the tool contract, or the chat is full (200 messages, or its latest answer reached `AI_CONTEXT_LIMIT` tokens; `code: CHAT_FULL`, and the question is not saved).',
   )
   @ApiErrorResponse(404, 'The conversation belongs to someone else.')
   @ApiErrorResponse(503, 'ANTHROPIC_API_KEY is not configured.')
