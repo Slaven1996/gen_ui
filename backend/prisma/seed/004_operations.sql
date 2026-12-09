@@ -1,13 +1,15 @@
 -- ---------------------------------------------------------------------------
 -- 004_operations.sql — alarm history, logbook, shift plan, audit trail,
---                      dashboards
+--                      dashboards, and the whole year 2025 of alarms and
+--                      logbook
 --
 -- Needs 001 (users), 002 (assets…) and 003 (telemetry).
 --
 -- Generated rows get deterministic ids from pg_temp.seed_uuid(key), so a
 -- re-run finds them and ON CONFLICT DO NOTHING skips them. Times are relative
--- to the first run; re-runs add the shift plan for new days. The one fixed
--- period is the shift plan's September to November 2026, fully staffed.
+-- to the first run; re-runs add the shift plan for new days. The fixed
+-- periods are the shift plan's September to November 2026, fully staffed,
+-- and the year 2025 at the end of this file.
 --
 -- Shifts are planned in SHIFT_TIME_ZONE below (a "06:00" morning shift is
 -- 06:00 there). Change it to plan in another zone.
@@ -387,3 +389,443 @@ VALUES
   ('61000000-0000-4000-8000-000000000024', '60000000-0000-4000-8000-000000000002', 'ALARM_TABLE', 'PS-01 alarms, last 7 days', 3, 12, 2,
    '{"assetId": "10000000-0000-4000-8000-000000000003", "range": "7d", "pageSize": 5}', now())
 ON CONFLICT (id) DO NOTHING;
+
+-- ═══ 2025: a whole year of alarms and logbook ══════════════════════════════
+-- Fixed history from 1 January to 31 December 2025, plant time
+-- (SHIFT_TIME_ZONE), for testing long ranges: trends by month, a year's top
+-- alarms, paging through thousands of rows, "what happened last March".
+-- Every alarm is over (CLOSED): raised, acknowledged and cleared, with the
+-- logbook timeline and audit records the app writes live. The year's
+-- readings come from the end of 003; this section makes them agree: each
+-- alarm's tag reads the trigger value while it is active, and a device that
+-- was offline or in maintenance has a gap.
+-- Changing a number below later keeps the rows already seeded: start clean
+-- with `pnpm db:reset && pnpm db:seed`.
+
+-- ─── 2025: the alarms ───────────────────────────────────────────────────────
+-- Worked out once into a temporary table that every insert below reads.
+
+CREATE TEMP TABLE alarms_2025 ON COMMIT DROP AS
+WITH params AS (
+  SELECT COALESCE(NULLIF(current_setting('app.shift_time_zone', true), ''), 'Europe/Budapest') AS tz
+),
+-- How many times each rule fired in each month, January to December. The
+-- seasons show: rain, tides, storms and floods in autumn and winter, heat and
+-- high demand in summer, cold at the bridge joint in winter. Two bad runs end
+-- in a repair in the logbook below: Pump 1's drive (February, March) and the
+-- dosing pump (September). Keep every number at 25 or below (see `timed`).
+monthly (definition_id, per_month) AS (
+  VALUES
+    ('40000000-0000-4000-8000-000000000001'::uuid, ARRAY[10,  9, 14, 16, 12,  7,  5,  6,  9, 15, 18, 12]), -- Wet well high level
+    ('40000000-0000-4000-8000-000000000002',       ARRAY[ 2,  2,  1,  2,  4,  7, 10,  9,  5,  2,  1,  2]), -- Wet well low level
+    ('40000000-0000-4000-8000-000000000003',       ARRAY[ 0,  1,  0,  1,  0,  1,  2,  1,  0,  1,  0,  0]), -- Outlet overpressure
+    ('40000000-0000-4000-8000-000000000004',       ARRAY[ 1,  1,  1,  2,  3,  5,  8,  7,  4,  2,  1,  1]), -- Low suction pressure
+    ('40000000-0000-4000-8000-000000000005',       ARRAY[ 4,  9, 12,  3,  2,  3,  4,  3,  2,  3,  2,  3]), -- Pump 1 fault
+    ('40000000-0000-4000-8000-000000000006',       ARRAY[ 1,  0,  1,  1,  0,  2,  1,  0,  1,  0,  1,  1]), -- Pump 2 fault
+    ('40000000-0000-4000-8000-000000000007',       ARRAY[ 3,  7,  9,  2,  2,  5,  7,  6,  3,  2,  2,  2]), -- Pump 1 overcurrent
+    ('40000000-0000-4000-8000-000000000008',       ARRAY[ 3,  2,  4,  5,  3,  1,  0,  0,  1,  2,  3,  4]), -- Reservoir overflow risk
+    ('40000000-0000-4000-8000-000000000009',       ARRAY[ 0,  0,  0,  0,  1,  3,  6,  5,  1,  0,  0,  0]), -- Reservoir low level
+    ('40000000-0000-4000-8000-000000000010',       ARRAY[ 8,  7, 12, 14, 10,  6,  5,  6,  9, 13, 16, 10]), -- High turbidity
+    ('40000000-0000-4000-8000-000000000011',       ARRAY[ 2,  2,  2,  3,  5,  9, 13, 12,  7,  3,  2,  2]), -- Low chlorine residual
+    ('40000000-0000-4000-8000-000000000012',       ARRAY[ 2,  1,  2,  3,  2,  3,  4,  3,  2,  2,  1,  2]), -- pH high
+    ('40000000-0000-4000-8000-000000000013',       ARRAY[ 3,  2,  3,  2,  4,  3,  5,  1,  2,  3,  2,  4]), -- Intrusion detected
+    ('40000000-0000-4000-8000-000000000014',       ARRAY[ 9,  7,  6,  3,  2,  1,  1,  1,  3,  6, 10, 11]), -- Storm-force wind
+    ('40000000-0000-4000-8000-000000000015',       ARRAY[ 4,  3,  6,  8,  9,  7,  6,  5,  7, 10, 12,  6]), -- Heavy rainfall
+    ('40000000-0000-4000-8000-000000000016',       ARRAY[ 0,  1,  0,  0,  1,  0,  1,  0,  0,  1,  0,  1]), -- Deck strain limit
+    ('40000000-0000-4000-8000-000000000017',       ARRAY[12, 10, 13, 14, 11,  8,  7,  8, 12, 16, 20, 15]), -- PS-02 wet well high level
+    ('40000000-0000-4000-8000-000000000018',       ARRAY[ 0,  0,  0,  0,  0,  3,  9,  7,  0,  0,  0,  0]), -- Water temperature high (on in summer)
+    ('40000000-0000-4000-8000-000000000019',       ARRAY[ 1,  0,  1,  1,  0,  1,  0,  1,  0,  1,  1,  0]), -- Tank 1 high level
+    ('40000000-0000-4000-8000-000000000020',       ARRAY[ 1,  1,  0,  1,  1,  2,  1,  1,  6,  0,  1,  0]), -- Dosing pump fault
+    ('40000000-0000-4000-8000-000000000021',       ARRAY[ 2,  2,  3,  2,  2,  2,  3,  3,  3,  5,  6,  3]), -- Low sample flow
+    ('40000000-0000-4000-8000-000000000022',       ARRAY[ 5,  4,  3,  2,  1,  0,  0,  1,  2,  4,  7,  6]), -- Storm surge
+    ('40000000-0000-4000-8000-000000000023',       ARRAY[ 6,  5,  2,  1,  0,  0,  0,  0,  1,  3,  7,  0]), -- Station battery low (new battery in December)
+    ('40000000-0000-4000-8000-000000000024',       ARRAY[ 6,  5,  2,  0,  0,  0,  0,  0,  0,  1,  3,  7]), -- Expansion joint gap high
+    ('40000000-0000-4000-8000-000000000025',       ARRAY[ 1,  2,  6,  7,  3,  1,  0,  0,  1,  3,  6,  2])  -- River flood level
+),
+rules AS (
+  SELECT d.id, d.name, d.condition, d.threshold, d.deadband, d.severity, d.tag_id,
+         t.name AS tag_name, t.unit, dev.asset_id,
+         coalesce(t.max_value, 100) - coalesce(t.min_value, 0) AS span
+  FROM alarm_definitions d
+  JOIN tags t ON t.id = d.tag_id
+  JOIN devices dev ON dev.id = t.device_id
+),
+-- One row per alarm: the nth of a rule's n alarms in a month.
+occurrences AS (
+  SELECT m.definition_id, month_no, nth, m.per_month[month_no] AS n,
+         make_date(2025, month_no, 1) AS month_start,
+         (make_date(2025, month_no, 1) + INTERVAL '1 month')::date - make_date(2025, month_no, 1) AS days,
+         'alarm-2025-' || m.definition_id || '-' || month_no || '-' || nth AS key
+  FROM monthly m
+  CROSS JOIN generate_series(1, 12) AS month_no
+  CROSS JOIN LATERAL generate_series(1, m.per_month[month_no]) AS nth
+),
+-- The month is cut into n equal slots, and the nth alarm is raised at a random
+-- minute in the first 90 % of the nth slot. The rest of the slot (2.5 hours
+-- or more with 25 alarms a month) gives it time to be acknowledged and
+-- cleared before the next one, and before the month ends.
+timed AS (
+  SELECT o.*,
+         o.month_start + make_interval(mins => floor(
+           o.days * 1440 * (o.nth - 1 + pg_temp.seed_int('at' || o.key, 900) / 1000.0) / o.n)::int) AS raised_local,
+         10 + pg_temp.seed_int('active' || o.key, 140) AS minutes_active,      -- 10 min to 2.5 h
+         2 + pg_temp.seed_int('ack' || o.key, 44) AS minutes_to_ack,           -- 2 to 45 min
+         pg_temp.seed_int('hand' || o.key, 25) = 0 AS cleared_by_hand,         -- 1 in 25
+         (1 + pg_temp.seed_int('over' || o.key, 4)) / 100.0 AS overshoot,      -- 1 to 4 % of the range
+         pg_temp.seed_int('who' || o.key, 7) AS who
+  FROM occurrences o
+),
+valued AS (
+  SELECT t.*, r.name AS rule, r.condition, r.threshold, r.severity, r.tag_id, r.tag_name, r.unit, r.asset_id,
+         (t.raised_local AT TIME ZONE p.tz) AT TIME ZONE 'UTC' AS raised_at,
+         -- Past the threshold by the overshoot.
+         CASE r.condition
+           WHEN 'ABOVE' THEN r.threshold + r.span * t.overshoot
+           WHEN 'BELOW' THEN r.threshold - r.span * t.overshoot
+           ELSE r.threshold
+         END AS trigger_value,
+         -- Back past the deadband (a digital signal back to 0).
+         CASE r.condition
+           WHEN 'ABOVE' THEN r.threshold - r.deadband - r.span * 0.05
+           WHEN 'BELOW' THEN r.threshold + r.deadband + r.span * 0.05
+           WHEN 'EQUAL' THEN 1 - r.threshold
+           ELSE r.threshold
+         END AS clear_value
+  FROM timed t
+  JOIN rules r ON r.id = t.definition_id
+  CROSS JOIN params p
+)
+SELECT
+  pg_temp.seed_uuid(v.key) AS id,
+  v.definition_id, v.rule, v.tag_id, v.asset_id, v.severity, v.tag_name, v.unit,
+  v.rule || ': ' || v.tag_name || ' '
+    || CASE v.condition WHEN 'ABOVE' THEN 'above' WHEN 'BELOW' THEN 'below' WHEN 'EQUAL' THEN 'equal to' ELSE 'not equal to' END
+    || ' ' || pg_temp.reading(v.threshold, v.unit) || ' (' || pg_temp.reading(v.trigger_value, v.unit) || ')' AS message,
+  v.trigger_value,
+  -- Cleared by hand: no reading cleared it.
+  CASE WHEN v.cleared_by_hand THEN NULL ELSE v.clear_value END AS clear_value,
+  v.raised_at,
+  v.raised_at + make_interval(mins => v.minutes_active) AS cleared_at,
+  v.raised_at + make_interval(mins => v.minutes_to_ack) AS acknowledged_at,
+  v.minutes_to_ack <= v.minutes_active AS acknowledged_first,
+  v.cleared_by_hand,
+  -- Mostly the three operators, sometimes the supervisor.
+  (SELECT id FROM users WHERE email = (ARRAY[
+     'liam.carter@example.com', 'sofia.reyes@example.com', 'noah.bennett@example.com',
+     'liam.carter@example.com', 'sofia.reyes@example.com', 'noah.bennett@example.com',
+     'ava.mitchell@example.com'])[1 + v.who]) AS acknowledged_by_id,
+  (ARRAY['Crew dispatched', 'Known issue, monitoring', 'Reset locally', 'Checked on site', NULL, NULL, NULL, NULL])
+    [1 + pg_temp.seed_int('note' || v.key, 8)] AS acknowledge_note,
+  -- Only admins clear by hand.
+  CASE WHEN v.cleared_by_hand
+       THEN (SELECT id FROM users WHERE email = (ARRAY['ava.mitchell@example.com', 'noah.bennett@example.com'])[1 + v.who % 2])
+  END AS cleared_by_id
+FROM valued v;
+
+INSERT INTO alarms (
+  id, definition_id, tag_id, asset_id, severity, state, message, trigger_value, clear_value,
+  raised_at, cleared_at, acknowledged_at, acknowledged_by_id, acknowledge_note, updated_at
+)
+SELECT id, definition_id, tag_id, asset_id, severity, 'CLOSED', message, trigger_value, clear_value,
+       raised_at, cleared_at, acknowledged_at, acknowledged_by_id, acknowledge_note, now()
+FROM alarms_2025
+ON CONFLICT (id) DO NOTHING;
+
+-- ─── 2025: the readings agree with the alarms ───────────────────────────────
+-- 003's 2025 readings stay in the normal band. While an alarm is active its
+-- tag reads the trigger value, and there is a reading at the very minute it
+-- was raised and (unless an admin cleared it by hand) cleared, as the
+-- evaluator saw them. Where a 15-minute reading already falls on that
+-- minute, DO NOTHING keeps it: the UPDATE has set it to the trigger value at
+-- a raise, and at a clear it is a normal reading.
+
+UPDATE measurements m
+SET value = a.trigger_value
+FROM alarms_2025 a
+WHERE m.tag_id = a.tag_id
+  AND m.ts >= a.raised_at AT TIME ZONE 'UTC'
+  AND m.ts < a.cleared_at AT TIME ZONE 'UTC';
+
+INSERT INTO measurements (tag_id, ts, value, quality)
+SELECT tag_id, raised_at AT TIME ZONE 'UTC', trigger_value, 'GOOD'::"MeasurementQuality"
+FROM alarms_2025
+UNION ALL
+SELECT tag_id, cleared_at AT TIME ZONE 'UTC', clear_value, 'GOOD'::"MeasurementQuality"
+FROM alarms_2025
+WHERE NOT cleared_by_hand
+ON CONFLICT (tag_id, ts) DO NOTHING;
+
+-- ─── 2025: each alarm's timeline in the logbook ─────────────────────────────
+
+INSERT INTO logbook_entries (id, category, severity, title, body, occurred_at, asset_id, alarm_id, author_id, updated_at)
+SELECT pg_temp.seed_uuid('log-raised-' || a.id), 'ALARM',
+       (CASE a.severity WHEN 'CRITICAL' THEN 'CRITICAL' WHEN 'HIGH' THEN 'CRITICAL'
+                        WHEN 'MEDIUM' THEN 'WARNING' WHEN 'LOW' THEN 'WARNING' ELSE 'INFO' END)::"LogSeverity",
+       'Alarm raised: ' || a.rule, a.message, a.raised_at, a.asset_id, a.id, NULL, now()
+FROM alarms_2025 a
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO logbook_entries (id, category, severity, title, body, occurred_at, asset_id, alarm_id, author_id, updated_at)
+SELECT pg_temp.seed_uuid('log-ack-' || a.id), 'ALARM', 'INFO',
+       'Alarm acknowledged: ' || a.rule,
+       'Acknowledged by ' || u.name || coalesce(': ' || a.acknowledge_note, '.'),
+       a.acknowledged_at, a.asset_id, a.id, NULL, now()
+FROM alarms_2025 a
+JOIN users u ON u.id = a.acknowledged_by_id
+ON CONFLICT (id) DO NOTHING;
+
+-- Cleared by a reading back past the deadband…
+INSERT INTO logbook_entries (id, category, severity, title, body, occurred_at, asset_id, alarm_id, author_id, updated_at)
+SELECT pg_temp.seed_uuid('log-cleared-' || a.id), 'ALARM', 'INFO',
+       'Alarm cleared: ' || a.rule,
+       a.tag_name || ' back to ' || pg_temp.reading(a.clear_value, a.unit) || '.',
+       a.cleared_at, a.asset_id, a.id, NULL, now()
+FROM alarms_2025 a
+WHERE NOT a.cleared_by_hand
+ON CONFLICT (id) DO NOTHING;
+
+-- …or by an admin.
+INSERT INTO logbook_entries (id, category, severity, title, body, occurred_at, asset_id, alarm_id, author_id, updated_at)
+SELECT pg_temp.seed_uuid('log-cleared-' || a.id), 'ALARM', 'INFO',
+       'Alarm cleared manually: ' || a.rule,
+       'Cleared by ' || u.name || '.',
+       a.cleared_at, a.asset_id, a.id, NULL, now()
+FROM alarms_2025 a
+JOIN users u ON u.id = a.cleared_by_id
+WHERE a.cleared_by_hand
+ON CONFLICT (id) DO NOTHING;
+
+-- ─── 2025: the audit records of those acknowledgements and clears ───────────
+-- Acknowledged before the clear: ACTIVE → ACKNOWLEDGED, then the clear closes
+-- it. Acknowledged after: the clear makes it CLEARED, the acknowledgement CLOSED.
+
+INSERT INTO audit_logs (id, actor_id, action, entity_type, entity_id, summary, changes, created_at)
+SELECT pg_temp.seed_uuid('audit-ack-' || a.id), a.acknowledged_by_id, 'alarm.acknowledge', 'ALARM', a.id,
+       'Acknowledged “' || a.message || '”',
+       jsonb_build_object('state', CASE WHEN a.acknowledged_first
+                                        THEN jsonb_build_object('from', 'ACTIVE', 'to', 'ACKNOWLEDGED')
+                                        ELSE jsonb_build_object('from', 'CLEARED', 'to', 'CLOSED') END)
+         || CASE WHEN a.acknowledge_note IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('note', a.acknowledge_note) END,
+       a.acknowledged_at
+FROM alarms_2025 a
+WHERE a.acknowledged_by_id IS NOT NULL
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO audit_logs (id, actor_id, action, entity_type, entity_id, summary, changes, created_at)
+SELECT pg_temp.seed_uuid('audit-clear-' || a.id), a.cleared_by_id, 'alarm.clear', 'ALARM', a.id,
+       'Cleared “' || a.message || '” by hand',
+       jsonb_build_object('state', CASE WHEN a.acknowledged_first
+                                        THEN jsonb_build_object('from', 'ACKNOWLEDGED', 'to', 'CLOSED')
+                                        ELSE jsonb_build_object('from', 'ACTIVE', 'to', 'CLEARED') END),
+       a.cleared_at
+FROM alarms_2025 a
+WHERE a.cleared_by_hand AND a.cleared_by_id IS NOT NULL
+ON CONFLICT (id) DO NOTHING;
+
+-- ─── 2025: morning handovers ────────────────────────────────────────────────
+-- Every morning the night operator hands over, with the night's alarm count.
+-- Who worked the night follows the shift plan's weekly rotation above.
+
+WITH params AS (
+  SELECT COALESCE(NULLIF(current_setting('app.shift_time_zone', true), ''), 'Europe/Budapest') AS tz
+),
+crew AS (
+  SELECT id, row_number() OVER (ORDER BY email) - 1 AS k
+  FROM users
+  WHERE email IN ('liam.carter@example.com', 'sofia.reyes@example.com', 'noah.bennett@example.com')
+),
+-- The night shift that ends on `day`: 22:00 the evening before to 06:00,
+-- plant time, stored as UTC.
+nights AS (
+  SELECT d::date AS day,
+         ((d::date - 1 + TIME '22:00') AT TIME ZONE p.tz) AT TIME ZONE 'UTC' AS starts_at,
+         ((d::date + TIME '06:00') AT TIME ZONE p.tz) AT TIME ZONE 'UTC' AS ends_at
+  FROM params p, generate_series(DATE '2025-01-01', DATE '2025-12-31', INTERVAL '1 day') AS d
+),
+counted AS (
+  SELECT n.*,
+         (SELECT count(*) FROM alarms_2025 a WHERE a.raised_at >= n.starts_at AND a.raised_at < n.ends_at) AS alarm_count
+  FROM nights n
+)
+INSERT INTO logbook_entries (id, category, severity, title, body, occurred_at, asset_id, author_id, updated_at)
+SELECT pg_temp.seed_uuid('handover-' || n.day), 'SHIFT', 'INFO', 'Handover: night to morning',
+       CASE n.alarm_count WHEN 0 THEN 'Quiet night, no alarms.'
+                          WHEN 1 THEN 'One alarm overnight.'
+                          ELSE n.alarm_count || ' alarms overnight.' END
+         || ' ' || (ARRAY['Pumps on auto, no open work orders.', 'Reservoir refilled overnight.',
+                          'Chlorine analyser flushed at 04:30.', 'Pump 2 on standby.',
+                          'Security patrol passed PS-01 at 02:00.', 'Nothing else to report.'])
+                   [1 + pg_temp.seed_int('handover-' || n.day, 6)],
+       n.ends_at + make_interval(mins => 5 + pg_temp.seed_int('handover-at-' || n.day, 15)),
+       NULL, c.id, now()
+FROM counted n
+-- The night slot of the plan's rotation, in the week the night started.
+JOIN crew c ON c.k = (2 + extract(week FROM n.day - 1)::int) % 3
+ON CONFLICT (id) DO NOTHING;
+
+-- ─── 2025: what people wrote ────────────────────────────────────────────────
+-- Times are plant time. They tell the year the alarm counts above show.
+
+WITH params AS (
+  SELECT COALESCE(NULLIF(current_setting('app.shift_time_zone', true), ''), 'Europe/Budapest') AS tz
+)
+INSERT INTO logbook_entries (id, category, severity, title, body, occurred_at, asset_id, author_id, updated_at)
+SELECT pg_temp.seed_uuid('note-2025-' || v.k), v.category::"LogbookCategory", v.severity::"LogSeverity", v.title, v.body,
+       (v.local_time::timestamp AT TIME ZONE p.tz) AT TIME ZONE 'UTC', v.asset_id::uuid,
+       (SELECT id FROM users WHERE email = v.email), now()
+FROM params p, (VALUES
+  (1, '2025-01-09 10:15', 'MAINTENANCE', 'INFO', 'Annual pump hall inspection',
+   'Both pumps checked: bearings, seals and couplings OK. Next inspection January 2026.',
+   '10000000-0000-4000-8000-000000000009', 'noah.bennett@example.com'),
+  (2, '2025-01-21 16:40', 'NOTE', 'WARNING', 'Gale warning for tonight',
+   'Gusts up to 28 m/s expected. Wind alarms likely at the weather station; PS-02 crew on standby for the surge.',
+   '10000000-0000-4000-8000-000000000007', 'ava.mitchell@example.com'),
+  (3, '2025-01-29 08:30', 'MAINTENANCE', 'INFO', 'Snow cleared off the solar panel',
+   'Weather station went dark overnight with a flat battery. Panel brushed off, charging again, station back online.',
+   '10000000-0000-4000-8000-000000000017', 'liam.carter@example.com'),
+  (4, '2025-02-11 07:50', 'NOTE', 'WARNING', 'Pump 1 drive tripping at start-up',
+   'Tripping every few days, always at start-up. Reset locally each time; Pump 2 takes the duty meanwhile.',
+   '10000000-0000-4000-8000-000000000010', 'liam.carter@example.com'),
+  (5, '2025-02-14 11:00', 'MAINTENANCE', 'INFO', 'Pump 1 drive inspected',
+   'Undervoltage at start in the drive log, nothing else. Vendor contacted.',
+   '10000000-0000-4000-8000-000000000010', 'noah.bennett@example.com'),
+  (6, '2025-02-26 13:20', 'NOTE', 'INFO', 'Expansion joint gap high in the cold',
+   'Gap above 110 mm on frosty mornings, as every winter. Structural engineer informed; no action needed.',
+   '10000000-0000-4000-8000-000000000018', 'sofia.reyes@example.com'),
+  (7, '2025-03-12 09:45', 'NOTE', 'WARNING', 'River rising with the snowmelt',
+   'River above 5 m at the bridge. Flood watch until the weekend; intake screens at PS-01 checked twice a day.',
+   '10000000-0000-4000-8000-000000000019', 'ava.mitchell@example.com'),
+  (8, '2025-03-19 15:10', 'MAINTENANCE', 'WARNING', 'Pump 1 drive control board failing',
+   'Vendor confirmed a failing control board. Replacement ordered; Pump 1 runs only when Pump 2 cannot cope.',
+   '10000000-0000-4000-8000-000000000010', 'noah.bennett@example.com'),
+  (9, '2025-04-01 14:30', 'MAINTENANCE', 'INFO', 'Pump 1 drive control board replaced',
+   'New board fitted, parameters restored from the backup. Test run OK, Pump 1 back on duty.',
+   '10000000-0000-4000-8000-000000000010', 'noah.bennett@example.com'),
+  (10, '2025-04-03 10:00', 'MAINTENANCE', 'INFO', 'Reservoir level transmitter calibrated',
+   'Two-point check against the staff gauge, within 1 cm.',
+   '10000000-0000-4000-8000-000000000004', 'noah.bennett@example.com'),
+  (11, '2025-04-16 18:20', 'NOTE', 'WARNING', 'Turbidity up after every shower',
+   'Turbidity alarms after each heavy shower this month. Lab samples taken; the treatment works raised the coagulant dose.',
+   '10000000-0000-4000-8000-000000000005', 'sofia.reyes@example.com'),
+  (12, '2025-05-07 09:00', 'MAINTENANCE', 'INFO', 'Sample pump strainer cleaned',
+   'Sample flow back to 4 L/min.',
+   '10000000-0000-4000-8000-000000000015', 'liam.carter@example.com'),
+  (13, '2025-05-22 13:45', 'NOTE', 'INFO', 'Summer operating mode from 1 June',
+   'Reservoir kept above 5 m during the day to cover peak demand.',
+   '10000000-0000-4000-8000-000000000004', 'ava.mitchell@example.com'),
+  (14, '2025-05-30 08:10', 'NOTE', 'INFO', 'Water temperature alarm on for the summer',
+   'Water temperature high (25 °C) is enabled until the end of August.',
+   '10000000-0000-4000-8000-000000000005', 'ava.mitchell@example.com'),
+  (15, '2025-06-24 14:00', 'NOTE', 'WARNING', 'Heatwave: demand up',
+   'Consumption 30 % above normal. Expect low reservoir and low suction pressure alarms; both pumps on duty in the afternoons.',
+   NULL, 'ava.mitchell@example.com'),
+  (16, '2025-07-09 12:30', 'NOTE', 'CRITICAL', 'Reservoir below 1 m',
+   'Reservoir low level alarm again this afternoon. Hosepipe ban requested from the municipality; both pumps running.',
+   '10000000-0000-4000-8000-000000000004', 'sofia.reyes@example.com'),
+  (17, '2025-07-15 10:20', 'NOTE', 'WARNING', 'Chlorine residual dropping in warm water',
+   'Low residual alarms every few days since the water warmed up. Dosing set point raised from 0.7 to 0.8 mg/L.',
+   '10000000-0000-4000-8000-000000000005', 'liam.carter@example.com'),
+  (18, '2025-07-30 07:40', 'MAINTENANCE', 'INFO', 'PS-01 door contact replaced',
+   'The contact was loose and caused most of this month''s intrusion alarms.',
+   '10000000-0000-4000-8000-000000000003', 'noah.bennett@example.com'),
+  (19, '2025-08-12 11:15', 'MAINTENANCE', 'INFO', 'Tank 1 level sensor cleaned',
+   'Condensation on the radar lens. Cleaned; reading matches the sight glass.',
+   '10000000-0000-4000-8000-000000000013', 'noah.bennett@example.com'),
+  (20, '2025-08-28 09:30', 'NOTE', 'INFO', 'Heatwave over',
+   'Demand back to normal; reservoir day target back to 4 m. Hosepipe ban lifted.',
+   NULL, 'ava.mitchell@example.com'),
+  (21, '2025-09-09 06:50', 'NOTE', 'WARNING', 'Dosing pump stopping on fault',
+   'Stopped again overnight; restarted locally. Residual still within limits.',
+   '10000000-0000-4000-8000-000000000014', 'sofia.reyes@example.com'),
+  (22, '2025-09-17 13:00', 'MAINTENANCE', 'WARNING', 'Dosing pump diaphragm cracked',
+   'Spare diaphragm fitted as a stopgap; new pump ordered.',
+   '10000000-0000-4000-8000-000000000014', 'noah.bennett@example.com'),
+  (23, '2025-10-01 10:40', 'MAINTENANCE', 'INFO', 'Chlorine dosing pump replaced',
+   'New DoseMaster 20 installed and calibrated at 6 L/h.',
+   '10000000-0000-4000-8000-000000000014', 'noah.bennett@example.com'),
+  (24, '2025-10-08 15:30', 'NOTE', 'WARNING', 'Autumn rains: inflow to PS-02 rising',
+   'Wet well high level alarms every other day since the rains started. Lift pump on auto; overflow screens cleaned.',
+   '10000000-0000-4000-8000-000000000006', 'liam.carter@example.com'),
+  (25, '2025-10-14 10:00', 'MAINTENANCE', 'INFO', 'Reservoir level transmitter calibrated',
+   'Two-point check against the staff gauge, within 1 cm.',
+   '10000000-0000-4000-8000-000000000004', 'noah.bennett@example.com'),
+  (26, '2025-10-21 09:00', 'MAINTENANCE', 'INFO', 'Sample line flushed',
+   'Leaves and silt in the sample line after the storms. Flushed; sample flow normal.',
+   '10000000-0000-4000-8000-000000000015', 'sofia.reyes@example.com'),
+  (27, '2025-11-04 17:20', 'NOTE', 'CRITICAL', 'Storm surge warning',
+   'Sea level forecast 3.8 m at high tide tonight. Harbour quay closed; PS-02 manned overnight.',
+   '10000000-0000-4000-8000-000000000016', 'ava.mitchell@example.com'),
+  (28, '2025-11-05 07:10', 'NOTE', 'INFO', 'Storm night over',
+   'Surge peaked at 3.75 m at 23:40. No overflow at PS-02; quay reopened at 06:30.',
+   '10000000-0000-4000-8000-000000000006', 'noah.bennett@example.com'),
+  (29, '2025-11-14 08:50', 'NOTE', 'WARNING', 'River flood watch',
+   'River above 5.2 m after a week of rain. Bridge monitoring unit not reporting since last night; field visit once the water drops.',
+   '10000000-0000-4000-8000-000000000008', 'ava.mitchell@example.com'),
+  (30, '2025-11-27 14:00', 'MAINTENANCE', 'INFO', 'Bridge pier inspection',
+   'Divers checked the piers for scour after the flood: no damage.',
+   '10000000-0000-4000-8000-000000000008', 'noah.bennett@example.com'),
+  (31, '2025-12-03 09:15', 'MAINTENANCE', 'INFO', 'Weather station battery replaced',
+   'The old battery no longer lasted the night. New 100 Ah battery fitted.',
+   '10000000-0000-4000-8000-000000000017', 'liam.carter@example.com'),
+  (32, '2025-12-22 16:00', 'NOTE', 'INFO', 'Holiday cover',
+   'Reduced staffing from 24 December to 1 January. On-call rota on the notice board; call the supervisor for anything that needs a crew.',
+   NULL, 'ava.mitchell@example.com')
+) AS v(k, local_time, category, severity, title, body, asset_id, email)
+ON CONFLICT (id) DO NOTHING;
+
+-- ─── 2025: device status changes ────────────────────────────────────────────
+-- In the logbook as the app records them (a system event, no author). A
+-- person's change also has its audit record; "reporting again" is automatic.
+
+CREATE TEMP TABLE device_changes_2025 ON COMMIT DROP AS
+WITH params AS (
+  SELECT COALESCE(NULLIF(current_setting('app.shift_time_zone', true), ''), 'Europe/Budapest') AS tz
+)
+SELECT v.k,
+       (v.local_time::timestamp AT TIME ZONE p.tz) AT TIME ZONE 'UTC' AS changed_at,
+       d.id AS device_id, d.name, d.serial_number, d.asset_id, v.from_status, v.to_status,
+       u.id AS actor_id, u.name AS actor_name
+FROM params p, (VALUES
+  (1,  '2025-01-28 22:15', '20000000-0000-4000-8000-000000000008', 'ONLINE', 'OFFLINE', 'sofia.reyes@example.com'),  -- Weather logger, battery flat
+  (2,  '2025-01-29 08:25', '20000000-0000-4000-8000-000000000008', 'OFFLINE', 'ONLINE', NULL),                       -- reporting again
+  (3,  '2025-04-01 09:00', '20000000-0000-4000-8000-000000000002', 'ONLINE', 'MAINTENANCE', 'noah.bennett@example.com'), -- Pump 1 drive, new board
+  (4,  '2025-04-01 14:20', '20000000-0000-4000-8000-000000000002', 'MAINTENANCE', 'ONLINE', 'noah.bennett@example.com'),
+  (5,  '2025-08-12 10:30', '20000000-0000-4000-8000-000000000010', 'ONLINE', 'MAINTENANCE', 'noah.bennett@example.com'), -- Tank 1 level sensor, cleaning
+  (6,  '2025-08-12 11:10', '20000000-0000-4000-8000-000000000010', 'MAINTENANCE', 'ONLINE', 'noah.bennett@example.com'),
+  (7,  '2025-10-01 09:30', '20000000-0000-4000-8000-000000000011', 'ONLINE', 'MAINTENANCE', 'noah.bennett@example.com'), -- Dosing pump controller, new pump
+  (8,  '2025-10-01 10:35', '20000000-0000-4000-8000-000000000011', 'MAINTENANCE', 'ONLINE', 'noah.bennett@example.com'),
+  (9,  '2025-11-14 08:30', '20000000-0000-4000-8000-000000000009', 'ONLINE', 'OFFLINE', 'noah.bennett@example.com'),     -- Bridge monitoring unit, flood
+  (10, '2025-11-20 13:05', '20000000-0000-4000-8000-000000000009', 'OFFLINE', 'ONLINE', NULL)                            -- reporting again
+) AS v(k, local_time, device_id, from_status, to_status, email)
+JOIN devices d ON d.id = v.device_id::uuid
+LEFT JOIN users u ON u.email = v.email;
+
+INSERT INTO logbook_entries (id, category, severity, title, body, occurred_at, asset_id, author_id, updated_at)
+SELECT pg_temp.seed_uuid('device-2025-' || c.k), 'DEVICE',
+       (CASE c.to_status WHEN 'OFFLINE' THEN 'WARNING' WHEN 'FAULT' THEN 'CRITICAL' ELSE 'INFO' END)::"LogSeverity",
+       c.name || ' is ' || lower(c.to_status),
+       'Status changed from ' || lower(c.from_status) || ' to ' || lower(c.to_status) || coalesce(' by ' || c.actor_name, '') || '.',
+       c.changed_at, c.asset_id, NULL, now()
+FROM device_changes_2025 c
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO audit_logs (id, actor_id, action, entity_type, entity_id, summary, changes, created_at)
+SELECT pg_temp.seed_uuid('audit-device-2025-' || c.k), c.actor_id, 'device.update', 'DEVICE', c.device_id,
+       'Updated device ' || c.name || ' (' || c.serial_number || ')',
+       jsonb_build_object('status', jsonb_build_object('from', c.from_status, 'to', c.to_status)),
+       c.changed_at
+FROM device_changes_2025 c
+WHERE c.actor_id IS NOT NULL
+ON CONFLICT (id) DO NOTHING;
+
+-- Only ONLINE devices report, so their tags have no readings from a change
+-- away from ONLINE until the device's next change (the next row of the list).
+DELETE FROM measurements m
+USING device_changes_2025 went, device_changes_2025 back, tags t
+WHERE went.to_status <> 'ONLINE'
+  AND back.k = went.k + 1
+  AND back.device_id = went.device_id
+  AND t.device_id = went.device_id
+  AND m.tag_id = t.id
+  AND m.ts >= went.changed_at AT TIME ZONE 'UTC'
+  AND m.ts < back.changed_at AT TIME ZONE 'UTC';

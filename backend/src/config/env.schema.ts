@@ -72,8 +72,8 @@ export const EnvSchema = z
     /** Writes plausible readings for every tag of an ONLINE device, so charts and alarms move in a demo. */
     SIMULATOR_ENABLED: booleanFlag(true),
     SIMULATOR_INTERVAL_SECONDS: int(60, 5, 3600),
-    /** Measurements older than this are deleted by a daily job. */
-    TELEMETRY_RETENTION_DAYS: int(180, 1, 3650),
+    /** Measurements older than this are deleted by a daily job. Three years keeps the seeded 2025 until 2028. */
+    TELEMETRY_RETENTION_DAYS: int(1095, 1, 3650),
 
     /** Demo: a made-up alarm notification for every active user every 60 s, 40% of the time, while someone is online. */
     MOCK_ALARM_NOTIFICATIONS: booleanFlag(true),

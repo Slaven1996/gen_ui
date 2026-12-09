@@ -84,7 +84,7 @@ services:
       SIMULATOR_ENABLED: ${SIMULATOR_ENABLED:-true}
       SIMULATOR_INTERVAL_SECONDS: ${SIMULATOR_INTERVAL_SECONDS:-60}
       # Measurements older than this are deleted by a daily job.
-      TELEMETRY_RETENTION_DAYS: ${TELEMETRY_RETENTION_DAYS:-180}
+      TELEMETRY_RETENTION_DAYS: ${TELEMETRY_RETENTION_DAYS:-1095}
 
       # Demo: a made-up alarm notification every 60 s, 40% of the time, on top of the real ones.
       MOCK_ALARM_NOTIFICATIONS: ${MOCK_ALARM_NOTIFICATIONS:-true}
