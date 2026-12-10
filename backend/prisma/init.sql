@@ -249,6 +249,7 @@ CREATE TABLE "alarms" (
 CREATE INDEX "alarms_state_severity_idx" ON "alarms"("state", "severity");
 CREATE INDEX "alarms_raised_at_idx" ON "alarms"("raised_at");
 CREATE INDEX "alarms_asset_id_idx" ON "alarms"("asset_id");
+CREATE INDEX "alarms_tag_id_idx" ON "alarms"("tag_id");
 CREATE INDEX "alarms_definition_id_cleared_at_idx" ON "alarms"("definition_id", "cleared_at");
 
 -- ─── Logbook & audit ────────────────────────────────────────────────────────
@@ -280,6 +281,7 @@ CREATE INDEX "logbook_entries_occurred_at_idx" ON "logbook_entries"("occurred_at
 CREATE INDEX "logbook_entries_category_occurred_at_idx" ON "logbook_entries"("category", "occurred_at");
 CREATE INDEX "logbook_entries_asset_id_idx" ON "logbook_entries"("asset_id");
 CREATE INDEX "logbook_entries_alarm_id_idx" ON "logbook_entries"("alarm_id");
+CREATE INDEX "logbook_entries_author_id_occurred_at_idx" ON "logbook_entries"("author_id", "occurred_at");
 
 -- Append-only record of who changed what. `action` is `<entity>.<verb>`.
 CREATE TABLE "audit_logs" (

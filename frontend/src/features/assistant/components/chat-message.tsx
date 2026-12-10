@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { isStaticToolUIPart, isTextUIPart } from 'ai';
 import {
   ASSISTANT_MODELS,
@@ -18,8 +19,12 @@ import { ToolStatusLine } from './tool-status-line';
  * reasoning summary, and its tool calls. How each part looks is fixed [app].
  * `streaming`: this is the answer still arriving (a form in it waits for it).
  * `conversationId`: the chat it belongs to, which its tool calls link and report to.
+ *
+ * Memoized: the thread renders again on every streamed chunk and every key
+ * typed in the composer, but only the answer that is arriving gets a new
+ * `message` object. The earlier ones, with their tables and charts, are skipped.
  */
-export function ChatMessage({
+export const ChatMessage = memo(function ChatMessage({
   conversationId,
   message,
   streaming = false,
@@ -76,7 +81,7 @@ export function ChatMessage({
       {model && <p className="text-[11px] text-muted-foreground">{model}</p>}
     </div>
   );
-}
+});
 
 /** "Claude Haiku 5.5 · high effort", from the metadata saved with the answer. */
 function answeredBy(metadata: GenUIMetadata | undefined): string | undefined {

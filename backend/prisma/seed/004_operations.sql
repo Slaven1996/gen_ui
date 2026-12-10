@@ -139,14 +139,17 @@ UNION ALL SELECT pg_temp.seed_uuid('alarm-bridge-strain')
 UNION ALL SELECT pg_temp.seed_uuid('alarm-tank1-level');
 
 -- Make the charts agree with the history: the readings of each seeded alarm's
--- active period sit on the value that tripped it.
+-- active period sit on the value that tripped it. Readings already on it are
+-- skipped: Postgres rewrites every row an UPDATE matches, even with the same
+-- value, so a re-run would otherwise leave dead copies behind each time.
 UPDATE measurements m
 SET value = a.trigger_value
 FROM alarms a
 WHERE a.id IN (SELECT id FROM seeded_alarms)
   AND m.tag_id = a.tag_id
   AND m.ts >= a.raised_at AT TIME ZONE 'UTC'
-  AND m.ts < coalesce(a.cleared_at, a.raised_at + INTERVAL '15 minutes') AT TIME ZONE 'UTC';
+  AND m.ts < coalesce(a.cleared_at, a.raised_at + INTERVAL '15 minutes') AT TIME ZONE 'UTC'
+  AND m.value <> a.trigger_value;
 
 -- ─── Logbook: the timeline of every seeded alarm ────────────────────────────
 
@@ -537,14 +540,16 @@ ON CONFLICT (id) DO NOTHING;
 -- was raised and (unless an admin cleared it by hand) cleared, as the
 -- evaluator saw them. Where a 15-minute reading already falls on that
 -- minute, DO NOTHING keeps it: the UPDATE has set it to the trigger value at
--- a raise, and at a clear it is a normal reading.
+-- a raise, and at a clear it is a normal reading. As above, readings already
+-- on the trigger value are skipped, so a re-run rewrites nothing.
 
 UPDATE measurements m
 SET value = a.trigger_value
 FROM alarms_2025 a
 WHERE m.tag_id = a.tag_id
   AND m.ts >= a.raised_at AT TIME ZONE 'UTC'
-  AND m.ts < a.cleared_at AT TIME ZONE 'UTC';
+  AND m.ts < a.cleared_at AT TIME ZONE 'UTC'
+  AND m.value <> a.trigger_value;
 
 INSERT INTO measurements (tag_id, ts, value, quality)
 SELECT tag_id, raised_at AT TIME ZONE 'UTC', trigger_value, 'GOOD'::"MeasurementQuality"

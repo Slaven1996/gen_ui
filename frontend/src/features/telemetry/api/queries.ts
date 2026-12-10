@@ -13,6 +13,15 @@ import { browserTimeZone, parseLeniently } from '@/lib/search';
 
 export const telemetryKeys = { all: ['telemetry'] as const };
 
+/**
+ * Only a window that reaches the present gets new readings, so only that one
+ * polls. One that ended before now (all of 2025, say) is fetched once.
+ */
+function refetchIntervalFor(to: string | undefined): number | false {
+  if (to !== undefined && new Date(to) <= new Date()) return false;
+  return LIVE_REFRESH_MS * 2;
+}
+
 /** Day buckets follow the viewer's time zone unless the query says otherwise. */
 export const seriesQueryOptions = (query: TelemetrySeriesQueryInput) => {
   const params = parseLeniently(TelemetrySeriesQuerySchema, { timeZone: browserTimeZone, ...query });
@@ -21,7 +30,7 @@ export const seriesQueryOptions = (query: TelemetrySeriesQueryInput) => {
     queryFn: async () => (await http.get<TelemetrySeries>('/telemetry/series', { params })).data,
     enabled: (params.tagIds?.length ?? 0) > 0,
     placeholderData: keepPreviousData,
-    refetchInterval: LIVE_REFRESH_MS * 2,
+    refetchInterval: refetchIntervalFor(params.to),
   });
 };
 
@@ -32,6 +41,6 @@ export const statsQueryOptions = (query: TelemetryStatsQueryInput) => {
     queryFn: async () => (await http.get<{ items: TagStats[] }>('/telemetry/stats', { params })).data.items,
     enabled: (params.tagIds?.length ?? 0) > 0,
     placeholderData: keepPreviousData,
-    refetchInterval: LIVE_REFRESH_MS * 2,
+    refetchInterval: refetchIntervalFor(params.to),
   });
 };

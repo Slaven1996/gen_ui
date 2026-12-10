@@ -296,6 +296,7 @@ model Alarm {
   @@index([state, severity])
   @@index([raisedAt])
   @@index([assetId])
+  @@index([tagId])
   @@index([definitionId, clearedAt])
   @@map("alarms")
 }
@@ -354,6 +355,7 @@ model LogbookEntry {
   @@index([category, occurredAt])
   @@index([assetId])
   @@index([alarmId])
+  @@index([authorId, occurredAt])
   @@map("logbook_entries")
 }
 
