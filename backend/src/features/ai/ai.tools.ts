@@ -405,6 +405,8 @@ const TOOL_ROLES = {
   copyShiftWeek: ['ADMIN'],
   createShiftTemplate: ['ADMIN'],
   editShiftTemplate: ['ADMIN'],
+  editDisplayName: ['ADMIN', 'USER'],
+  changePassword: ['ADMIN', 'USER'],
   lookup: ['ADMIN', 'USER'],
 } as const satisfies Record<GenUIToolName, readonly Role[]>;
 
@@ -1027,6 +1029,19 @@ export class AiTools {
           // The form loads the entry again itself; this copy is for Claude, and for the outcome's diff.
           return { status: 'opened' as const, entry: toEntrySnapshot(entry) };
         },
+      }),
+
+      // The Profile page's forms, for anyone signed in. They take no user id: like
+      // PATCH /profile and POST /profile/password, they only ever act on the caller.
+      editDisplayName: tool({
+        ...genUiToolSchemas.editDisplayName,
+        // `user` is read from the database on every request, so this is the name as it is now.
+        execute: async (): Promise<FormOutput<'editDisplayName'>> => ({ status: 'opened' as const, name: user.name }),
+      }),
+
+      changePassword: tool({
+        ...genUiToolSchemas.changePassword,
+        execute: async (): Promise<FormOutput<'changePassword'>> => ({ status: 'opened' as const }),
       }),
 
       scheduleShift: tool({

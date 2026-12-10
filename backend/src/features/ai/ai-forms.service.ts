@@ -39,6 +39,7 @@ type Saved<N extends FormToolName> = Extract<NonNullable<Output<N>['outcome']>, 
  * For each form tool: the outcome of a save, read from the record it saved
  * (for a removal, from what is left). A form that saves several records (a
  * repeating shift, a copied week) also gets `entityIds`, every one of them.
+ * `user` is who reports it, for the forms on their own account.
  */
 type SavedOutcomes = {
   [N in FormToolName]: (call: {
@@ -46,6 +47,7 @@ type SavedOutcomes = {
     output: Output<N>;
     entityId: string;
     entityIds?: string[];
+    user: AuthUser;
   }) => Promise<Saved<N>>;
 };
 
@@ -201,6 +203,16 @@ export class AiFormsService {
       const before = { ...output.template, coverage: normalizeCoverage(output.template.coverage) };
       return { status: 'saved', changed: diff(before, toShiftTemplateSnapshot(template)) };
     },
+    editDisplayName: async ({ output, entityId, user }) => {
+      if (entityId !== user.id) throw new BadRequestException('That is not your account.');
+      const { name } = await this.users.get(entityId);
+      return { status: 'saved', changed: diff({ name: output.name }, { name }) };
+    },
+    changePassword: async ({ entityId, user }) => {
+      if (entityId !== user.id) throw new BadRequestException('That is not your account.');
+      // Nothing about a password is read back: that it changed is all Claude hears.
+      return { status: 'saved' };
+    },
   };
 
   /**
@@ -225,6 +237,7 @@ export class AiFormsService {
         output: unknown;
         entityId: string;
         entityIds?: string[];
+        user: AuthUser;
       }) => Promise<FormOutcome>;
       const outcome: FormOutcome =
         request.status === 'closed'
@@ -234,6 +247,7 @@ export class AiFormsService {
               output: part.output,
               entityId: request.entityId,
               entityIds: request.entityIds,
+              user,
             });
       const output = { ...part.output, outcome } as FormToolOutput;
 

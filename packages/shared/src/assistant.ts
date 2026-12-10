@@ -805,6 +805,8 @@ export const FORM_TOOL_NAMES = [
   'copyShiftWeek',
   'createShiftTemplate',
   'editShiftTemplate',
+  'editDisplayName',
+  'changePassword',
 ] as const;
 export type FormToolName = (typeof FORM_TOOL_NAMES)[number];
 
@@ -833,6 +835,8 @@ export const FORM_TITLES = {
   copyShiftWeek: 'Copy a week',
   createShiftTemplate: 'New shift template',
   editShiftTemplate: 'Edit shift template',
+  editDisplayName: 'Change display name',
+  changePassword: 'Change password',
 } as const satisfies Record<FormToolName, string>;
 
 const OPENED_DESCRIPTION = 'The form is open in the chat, pre-filled. Nothing is saved until the user saves it.';
@@ -1634,6 +1638,47 @@ export const EditShiftTemplateToolOutputSchema = z.object({
   outcome: z.discriminatedUnion('status', [EditSavedSchema, FormClosedSchema]).optional().describe(OUTCOME_DESCRIPTION),
 });
 
+// ─── Forms: your account ────────────────────────────────────────────────────
+
+/*
+ * The Profile page's forms. They take no user id: they always open on the
+ * signed-in user's own account, as PATCH /profile and POST /profile/password
+ * act only on the caller.
+ */
+
+export const EditDisplayNameToolInputSchema = z.object({
+  name: z
+    .string()
+    .min(1)
+    .max(100)
+    .optional()
+    .describe(
+      "The new display name, as the user wrote it: 'call me Milan Petrović' → 'Milan Petrović'. Omit if they didn't give one: the form opens on their current name.",
+    ),
+});
+
+export const EditDisplayNameToolOutputSchema = z.object({
+  status: z.literal('opened').describe(OPENED_DESCRIPTION),
+  name: z.string().describe("The user's display name when the form opened."),
+  outcome: z.discriminatedUnion('status', [EditSavedSchema, FormClosedSchema]).optional().describe(OUTCOME_DESCRIPTION),
+});
+
+/** Nothing: the user types both passwords into the form, never into the chat. */
+export const ChangePasswordToolInputSchema = z.object({});
+
+export const ChangePasswordToolOutputSchema = z.object({
+  status: z.literal('opened').describe(OPENED_DESCRIPTION),
+  outcome: z
+    .discriminatedUnion('status', [
+      z
+        .object({ status: z.literal('saved') })
+        .describe('The password was changed, and every other session of the account was signed out.'),
+      FormClosedSchema,
+    ])
+    .optional()
+    .describe(OUTCOME_DESCRIPTION),
+});
+
 // ─── Forms: recording what the user did ─────────────────────────────────────
 
 /**
@@ -1680,6 +1725,8 @@ export const FormToolOutputSchema = z
     CopyShiftWeekToolOutputSchema,
     CreateShiftTemplateToolOutputSchema,
     EditShiftTemplateToolOutputSchema,
+    EditDisplayNameToolOutputSchema,
+    ChangePasswordToolOutputSchema,
   ])
   .meta({ id: 'FormToolOutput' });
 
@@ -2181,6 +2228,18 @@ export const genUiToolSchemas = {
       "Open the edit form of one shift template in the chat: its current values, with the changes the user asked for already applied, so the admin can check them and save. Use it to rename a shift, change its hours, colour or staffing targets, or switch it off or back on. New hours apply to shifts scheduled from then on; scheduled ones keep theirs. All it needs is which template; the changes are optional ('edit the night shift' just opens it). A name another template has, or two staffing rules for one role on the same weekday, is refused. It doesn't change the template itself.",
     inputSchema: EditShiftTemplateToolInputSchema,
     outputSchema: EditShiftTemplateToolOutputSchema,
+  },
+  editDisplayName: {
+    description:
+      "Open the Profile page's display name form in the chat, pre-filled with the new name the user asked for, so they can check it and save. The display name is how they appear in the app: the sidebar, the logbook, shifts and the people lists. It only ever changes the signed-in user's own name: when they ask to rename someone else, say that each person changes their own name on their Profile page, instead of calling this. The email can't be changed: it is how they sign in. Call it whenever the user wants to change their name, even without the new one ('I want to change my name'). It doesn't change the name itself.",
+    inputSchema: EditDisplayNameToolInputSchema,
+    outputSchema: EditDisplayNameToolOutputSchema,
+  },
+  changePassword: {
+    description:
+      "Open the Profile page's Change password form in the chat, so the signed-in user can change their own password: they type their current password and the new one, twice, into the form. Saving signs out every other session of their account; this one stays signed in. It takes nothing: never ask for, pass, repeat or suggest a password. If the user wrote a password in the chat, don't repeat it, and suggest they pick one they didn't write here. It only ever changes the user's own password: nobody can change or reset someone else's, so when asked to, say that each person changes their own on their Profile page, instead of calling this. Call it whenever the user wants to change their password. It doesn't change the password itself.",
+    inputSchema: ChangePasswordToolInputSchema,
+    outputSchema: ChangePasswordToolOutputSchema,
   },
   lookup: {
     description:

@@ -26,6 +26,7 @@ import {
   SHIFT_ROLE,
   TAG_DATA_TYPE,
 } from '@/lib/labels';
+import { ChangePasswordBody } from '../components/form-bodies/change-password-body';
 import { CopyShiftWeekBody } from '../components/form-bodies/copy-shift-week-body';
 import { CreateAlarmRuleBody } from '../components/form-bodies/create-alarm-rule-body';
 import { CreateAssetBody } from '../components/form-bodies/create-asset-body';
@@ -37,6 +38,7 @@ import { CreateUserBody } from '../components/form-bodies/create-user-body';
 import { EditAlarmRuleBody } from '../components/form-bodies/edit-alarm-rule-body';
 import { EditAssetBody } from '../components/form-bodies/edit-asset-body';
 import { EditDeviceBody } from '../components/form-bodies/edit-device-body';
+import { EditDisplayNameBody } from '../components/form-bodies/edit-display-name-body';
 import { EditLogbookEntryBody } from '../components/form-bodies/edit-logbook-entry-body';
 import { EditShiftBody } from '../components/form-bodies/edit-shift-body';
 import { EditShiftTemplateBody } from '../components/form-bodies/edit-shift-template-body';
@@ -262,6 +264,20 @@ export const FORM_RENDERERS: { [N in FormToolName]: FormRenderer<N> } = {
     Form: EditShiftTemplateBody,
     saved: ({ changed }, { template }) => savedEdit(changed, template.name, TEMPLATE_CHANGES),
     link: () => ({ to: '/shifts', search: {} }),
+  },
+  editDisplayName: {
+    pending: 'Opening the Change display name form…',
+    label: FORM_TITLES.editDisplayName,
+    Form: EditDisplayNameBody,
+    saved: ({ changed }, { name }) => `Your display name is now ${afterEdit(changed, 'name', name)}`,
+    link: () => ({ to: '/profile', search: {} }),
+  },
+  changePassword: {
+    pending: 'Opening the Change password form…',
+    label: FORM_TITLES.changePassword,
+    Form: ChangePasswordBody,
+    saved: () => 'Changed your password; your other sessions were signed out',
+    link: () => ({ to: '/profile', search: {} }),
   },
 };
 
