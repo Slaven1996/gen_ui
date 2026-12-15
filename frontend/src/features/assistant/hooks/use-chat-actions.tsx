@@ -7,7 +7,7 @@ import { RenameChatDialog } from '../components/rename-chat-dialog';
 import type { ChatActions } from '../types';
 
 /**
- * Rename and delete, for the chats in the sidebar and the chat on screen.
+ * Rename and delete, for the chats in the list and the chat on screen.
  * They bring their own dialogs. Deleting the chat on screen (`openId`) moves
  * to a new chat.
  */

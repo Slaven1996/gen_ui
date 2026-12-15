@@ -89,7 +89,7 @@ export class AiController {
   @ApiOperation({
     summary: 'Your chats',
     description:
-      "Your conversations, latest activity first (a question, an answer, a form saved in it; renaming doesn't count), without their messages. A chat exists once its first message is sent. Its `title` is that question until the first answer ends, then a short title Claude wrote, or the one you gave it.",
+      "Your conversations, latest activity first (a question, an answer, a form saved in it; renaming doesn't count), without their messages. A chat exists once its first message is sent. Its `title` is that question until the first answer ends, then a short title Claude wrote, or the one you gave it. `search` matches it case-insensitively, anywhere in it.",
   })
   @ApiOkResponse({ standardSchema: ConversationListSchema })
   @ApiErrorResponse(400, 'A query parameter is invalid.')

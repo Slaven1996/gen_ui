@@ -51,7 +51,7 @@ function newConversationId(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${variant}${hex.slice(18, 20)}-${hex.slice(20)}`;
 }
 
-/** The chat list in the sidebar: a chat was created or moved up, or got its title. */
+/** The chat list beside the chat: a chat was created or moved up, or got its title. */
 function refreshList(): void {
   void queryClient.invalidateQueries({ queryKey: conversationKeys.list });
 }

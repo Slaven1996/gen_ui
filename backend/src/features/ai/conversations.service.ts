@@ -9,7 +9,7 @@ import {
   type ListConversationsQuery,
 } from '@gen-ui/shared';
 import type { Prisma } from '../../generated/prisma/client.js';
-import { pageArgs, toPaginated } from '../../common/list-query.js';
+import { insensitive, pageArgs, toPaginated } from '../../common/list-query.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { Db } from '../../prisma/transaction.js';
 import { UnitOfWork } from '../../prisma/unit-of-work.service.js';
@@ -31,7 +31,10 @@ export class ConversationsService {
 
   /** The user's chats, latest activity first, without their messages. */
   async list(userId: string, query: ListConversationsQuery): Promise<ConversationList> {
-    const where = { userId } satisfies Prisma.ConversationWhereInput;
+    const where = {
+      userId,
+      ...(query.search && { title: insensitive(query.search) }),
+    } satisfies Prisma.ConversationWhereInput;
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.conversation.findMany({
         where,

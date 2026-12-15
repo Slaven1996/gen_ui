@@ -193,7 +193,7 @@ flowchart TD
 
 ## 2. Chats: new, open, switch, rename, delete, sign out
 
-Every user has any number of chats. The sidebar's *Assistant* group lists them (`components/chat-nav.tsx`: *New chat*, then the chats, latest activity first, a page of 30 at a time as the list scrolls; `GET /api/ai/conversations`). The open chat is in the URL: `/assistant` is a new chat, `/assistant?chat=<id>` a saved one.
+Every user has any number of chats. A panel on the right of the Assistant page lists them (`components/chat-nav.tsx`: *New chat* and a search by title, then the chats, latest activity first, a page of 30 at a time as the list scrolls; `GET /api/ai/conversations`, with `search`). The top bar's button (`components/chat-nav-toggle.tsx`) hides the panel, which the browser remembers; on a screen narrower than 1280px it opens the list as a sheet instead. The open chat is in the URL: `/assistant` is a new chat, `/assistant?chat=<id>` a saved one.
 
 ```mermaid
 flowchart TD
@@ -204,7 +204,7 @@ flowchart TD
   ROW --> LIST1["the response arrives → the list refetches<br/>the chat is at the top"]
   ROW --> TITLE["Claude Haiku writes a short title meanwhile, with no thinking<br/>saved in onEnd, before the response ends"]
   TITLE --> LIST2["the answer ends → the list refetches<br/>the chat has its title"]
-  PICK(["A chat in the sidebar · ?chat=id"]) --> MEM{"In this tab's memory?"}
+  PICK(["A chat in the list · ?chat=id"]) --> MEM{"In this tab's memory?"}
   MEM -- yes --> SHOW["Show it, still answering if it was"]
   MEM -- no --> GET["GET /api/ai/conversations/:id<br/>every part re-renders: text, reasoning,<br/>tables rebuilt from their stored query"]
   GET --> SHOW
@@ -374,7 +374,7 @@ The system prompt changes only for a new pick list. TypeScript fails the build i
 |---|---|
 | Model, effort, components toggle | `frontend/src/features/assistant/store/assistant-preferences.ts` |
 | Open, send, delete, auth: every chat shown in this tab | `frontend/src/features/assistant/store/chat-store.ts` |
-| The chats in the sidebar: list, rename, delete | `frontend/src/features/assistant/components/chat-nav.tsx`, `chat-nav-item.tsx`, `rename-chat-dialog.tsx`, `hooks/use-chat-actions.tsx`, `api/` |
+| The list of chats: panel or sheet, search, rename, delete | `frontend/src/features/assistant/components/chat-nav.tsx`, `chat-nav-item.tsx`, `chat-nav-toggle.tsx`, `rename-chat-dialog.tsx`, `hooks/use-chat-actions.tsx`, `hooks/use-chat-nav-inline.ts`, `api/`; the panel in `frontend/src/routes/_authenticated/assistant.tsx` |
 | Thread, effort picker (a model picker too with more than one model), context meter, nearly-full / full notice, toolbar, composer | `frontend/src/features/assistant/components/chat-thread.tsx`, `chat-thread-view.tsx`, `model-settings.tsx`, `context-meter.tsx`, `chat-limit-notice.tsx`; `lib/context-usage.ts` |
 | Render parts, Markdown | `frontend/src/features/assistant/components/chat-message.tsx`, `message-markdown.tsx`, `message-reasoning.tsx` |
 | Tool → component registry | `frontend/src/features/assistant/lib/tool-renderers.ts`, the bodies in `components/tool-bodies/`, drawn by `components/tool-part-view.tsx`; shared types in `types.ts` |

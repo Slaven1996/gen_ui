@@ -19,7 +19,7 @@ import {
   TagSchema,
 } from './assets.js';
 import { PublicUserSchema, RoleSchema } from './auth.js';
-import { pageParams, paginatedSchema, RelativeRangeSchema, timeZoneParam } from './common/query.js';
+import { pageParams, paginatedSchema, RelativeRangeSchema, searchParam, timeZoneParam } from './common/query.js';
 import {
   WidgetHeightSchema,
   WidgetTypeSchema,
@@ -158,7 +158,10 @@ export const ConversationSummarySchema = z
   .meta({ id: 'ConversationSummary' });
 export type ConversationSummary = z.infer<typeof ConversationSummarySchema>;
 
-export const ListConversationsQuerySchema = z.object({ ...pageParams(30, 100) });
+export const ListConversationsQuerySchema = z.object({
+  ...pageParams(30, 100),
+  search: searchParam('the title'),
+});
 export type ListConversationsQueryInput = z.input<typeof ListConversationsQuerySchema>;
 export type ListConversationsQuery = z.output<typeof ListConversationsQuerySchema>;
 

@@ -3224,10 +3224,16 @@
                 {
                   "key": "pageSize",
                   "value": "30"
+                },
+                {
+                  "key": "search",
+                  "value": "pump",
+                  "description": "Case-insensitive substring match on the title.",
+                  "disabled": true
                 }
               ]
             },
-            "description": "Your conversations, latest activity first (a question, an answer, a form saved in it; renaming doesn't count), without their messages: what the sidebar lists. A chat exists once its first message is sent. `title` is that question until the first answer ends, then a short title Claude Haiku wrote, or the one you gave it. Free: no model call."
+            "description": "Your conversations, latest activity first (a question, an answer, a form saved in it; renaming doesn't count), without their messages: what the Assistant page's list shows. `search` keeps those with it in their title. A chat exists once its first message is sent. `title` is that question until the first answer ends, then a short title Claude Haiku wrote, or the one you gave it. Free: no model call."
           },
           "response": [],
           "event": [

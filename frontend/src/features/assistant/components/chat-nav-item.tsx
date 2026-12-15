@@ -10,21 +10,23 @@ import {
 import { SidebarMenuAction, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import type { ChatActions } from '../types';
 
-/** One chat in the sidebar: opens it, with rename and delete in its menu. */
+/** One chat in the list: opens it, with rename and delete in its menu. */
 export function ChatNavItem({
   chat,
   active,
   actions,
+  onNavigate,
 }: {
   chat: ConversationSummary;
   active: boolean;
   actions: ChatActions;
+  onNavigate?: () => void;
 }) {
   const title = chat.title || 'Untitled chat';
   return (
     <SidebarMenuItem>
       <SidebarMenuButton asChild isActive={active} title={title}>
-        <Link to="/assistant" search={{ chat: chat.id }}>
+        <Link to="/assistant" search={{ chat: chat.id }} onClick={onNavigate}>
           <span>{title}</span>
         </Link>
       </SidebarMenuButton>
@@ -34,7 +36,7 @@ export function ChatNavItem({
             <MoreHorizontal />
           </SidebarMenuAction>
         </DropdownMenuTrigger>
-        <DropdownMenuContent side="right" align="start">
+        <DropdownMenuContent side="bottom" align="end">
           <DropdownMenuItem onSelect={() => actions.onRename(chat)}>
             <Pencil />
             Rename

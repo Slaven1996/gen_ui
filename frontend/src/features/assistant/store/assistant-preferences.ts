@@ -55,6 +55,14 @@ export function useGenerateUi(): boolean {
   return useSyncExternalStore(generateUi.subscribe, generateUi.get);
 }
 
+/** The list of chats beside the chat, shown or hidden (where there is room for it, see `useChatNavInline`). */
+const chatListOpen = preference('gen-ui:assistant-chat-list-open', z.boolean(), true);
+
+export const setChatListOpen = chatListOpen.set;
+export function useChatListOpen(): boolean {
+  return useSyncExternalStore(chatListOpen.subscribe, chatListOpen.get);
+}
+
 /** The Claude model that answers the next message. Sent with every chat request. */
 const model = preference('gen-ui:assistant-model', AssistantModelSchema, DEFAULT_ASSISTANT_MODEL);
 
