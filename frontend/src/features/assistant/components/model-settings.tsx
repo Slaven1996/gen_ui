@@ -1,5 +1,6 @@
 import { ASSISTANT_MODELS, AssistantModelSchema, EffortSchema, type Effort } from '@gen-ui/shared';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { setAssistantEffort, setAssistantModel, useAssistantEffort, useAssistantModel } from '../store/assistant-preferences';
 
 const EFFORT_LABELS: Record<Effort, string> = {
@@ -40,9 +41,22 @@ export function ModelSettings() {
 
       {hasEffort ? (
         <Select value={effort} onValueChange={(value) => setAssistantEffort(EffortSchema.parse(value))}>
-          <SelectTrigger size="sm" className="text-xs" aria-label="Effort level">
-            <SelectValue />
-          </SelectTrigger>
+          <Tooltip>
+            <TooltipTrigger
+              asChild
+              onFocus={(event) => {
+                if (!event.currentTarget.matches(':focus-visible')) event.preventDefault();
+              }}
+            >
+              <SelectTrigger size="sm" className="text-xs" aria-label="Effort level">
+                <SelectValue />
+              </SelectTrigger>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-64">
+              How hard the assistant works on an answer. “No thinking” is the fastest and is enough for simple
+              questions. Higher effort takes longer, but is better for harder ones.
+            </TooltipContent>
+          </Tooltip>
           <SelectContent>
             {EffortSchema.options.map((level) => (
               <SelectItem key={level} value={level} className="text-xs">
