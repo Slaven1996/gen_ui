@@ -9,6 +9,7 @@ import {
 } from '@gen-ui/shared';
 import { MultiSelectFilter, type FilterOption } from '@/components/filters/multi-select-filter';
 import { SelectFilter } from '@/components/filters/select-filter';
+import { TimeRangeFilter } from '@/components/filters/time-range-filter';
 import { KPIS } from '@/features/analytics/lib/kpis';
 import { AssetSelect } from '@/features/assets/components/asset-select';
 import { TagPicker } from '@/features/tags/components/tag-picker';
@@ -113,7 +114,18 @@ export function WidgetConfigFields({
           <WidgetConfigRow label="Tags" error={errors.tagIds}>
             <TagPicker value={list('tagIds') ?? []} onChange={(ids) => set('tagIds', ids)} className="w-full" />
           </WidgetConfigRow>
-          {range(false)}
+          <WidgetConfigRow label="Time window" error={errors.from}>
+            <TimeRangeFilter
+              value={{
+                range: (text('range') as (typeof RELATIVE_RANGES)[number] | undefined) ?? '24h',
+                from: text('from'),
+                to: text('to'),
+              }}
+              onChange={(next) => onChange({ ...config, ...next })}
+              allowAny={false}
+              className="w-full"
+            />
+          </WidgetConfigRow>
           <WidgetConfigRow label="Buckets">
             <SelectFilter
               label="Bucket size"

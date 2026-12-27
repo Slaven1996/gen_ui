@@ -1867,8 +1867,18 @@ const DashboardWidgetConfigDraftSchema = z.object({
       "KPI, ALARM_TABLE, ALARM_TREND, TOP_ALARMS, LOGBOOK_FEED and DEVICE_STATUS: only this asset and everything below it, from the asset list: 'for Riverside' → the id of Riverside Pumping Station. Omit for every asset, and also when the words fit several assets equally well or none: don't ask; the widget covers every asset until the user picks one on the page.",
     ),
   range: RelativeRangeSchema.optional().describe(
-    "TAG_VALUE, TIME_SERIES, ALARM_TABLE, ALARM_TREND and TOP_ALARMS: the window, ending now. 'last hour' → 1h, 'today' or 'last 24 hours' → 24h, '7-day' or 'this week' → 7d, 'this month' → 30d. Omit for the widget's default: 24h for readings, 7d for the alarm trend, 30d for the most frequent alarms, any time for an alarm list.",
+    "TAG_VALUE, TIME_SERIES, ALARM_TABLE, ALARM_TREND and TOP_ALARMS: the window, ending now. 'last hour' → 1h, 'today' or 'last 24 hours' → 24h, '7-day' or 'this week' → 7d, 'this month' → 30d. Omit for the widget's default: 24h for readings, 7d for the alarm trend, 30d for the most frequent alarms, any time for an alarm list. Leave it out when you set from or to.",
   ),
+  from: z.iso
+    .datetime({ offset: true })
+    .optional()
+    .describe(
+      "TIME_SERIES only: the start, inclusive, of a fixed period the user names by its dates, in ISO 8601 with the session's UTC offset. The chart keeps showing that period: 'March 2025' → 1 March 2025 at 00:00 (with to = 1 April 2025 at 00:00); 'since 1 March' → 1 March at 00:00, without to. A window that ends now and moves along ('last week', 'today') is a range instead.",
+    ),
+  to: z.iso
+    .datetime({ offset: true })
+    .optional()
+    .describe('TIME_SERIES only: the end of that period, exclusive, in the same format as from. Omit for a period that runs until now.'),
   interval: z
     .enum([...TREND_INTERVALS, 'auto', ...SERIES_INTERVALS])
     .optional()

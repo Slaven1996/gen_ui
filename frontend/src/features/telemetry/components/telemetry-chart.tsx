@@ -4,6 +4,7 @@ import type { ChartType, TelemetrySeriesQueryInput } from '@gen-ui/shared';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getErrorMessage } from '@/lib/api/errors';
+import { formatDateTime } from '@/lib/format';
 import { seriesQueryOptions } from '../api/queries';
 import { groupByUnit } from '../lib/chart-model';
 import { UnitChart } from './unit-chart';
@@ -61,6 +62,8 @@ export function TelemetryChart({
       <p className="text-xs text-muted-foreground">
         {data.aggregate === 'avg' ? 'Average' : data.aggregate === 'last' ? 'Last value' : `${data.aggregate[0].toUpperCase()}${data.aggregate.slice(1)}`}{' '}
         per {data.interval} bucket.
+        {/* A fixed window says which one it is: the axis of a short one shows only hours. */}
+        {(query.from || query.to) && ` ${formatDateTime(data.from)} – ${query.to ? formatDateTime(data.to) : 'now'}.`}
       </p>
     </div>
   );

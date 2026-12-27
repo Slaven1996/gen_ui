@@ -51,13 +51,20 @@ export const WIDGET_CONFIG_SCHEMAS = {
     tagId: z.guid({ error: 'Choose a tag' }),
     range: RelativeRangeSchema.default('24h').describe('Window of the sparkline.'),
   }),
-  TIME_SERIES: z.object({
-    tagIds: z.array(z.guid(), { error: 'Pick at least one tag' }).min(1, 'Pick at least one tag').max(MAX_SERIES_TAGS),
-    range: seriesParams.range,
-    interval: seriesParams.interval,
-    aggregate: seriesParams.aggregate,
-    chartType: ChartTypeSchema.default('line'),
-  }),
+  TIME_SERIES: z
+    .object({
+      tagIds: z.array(z.guid(), { error: 'Pick at least one tag' }).min(1, 'Pick at least one tag').max(MAX_SERIES_TAGS),
+      range: seriesParams.range,
+      from: seriesParams.from,
+      to: seriesParams.to,
+      interval: seriesParams.interval,
+      aggregate: seriesParams.aggregate,
+      chartType: ChartTypeSchema.default('line'),
+    })
+    .refine(({ from, to }) => !from || !to || new Date(from) < new Date(to), {
+      path: ['from'],
+      error: 'The start of the time window must be before its end',
+    }),
   ALARM_TABLE: z.object({
     state: alarmFilters.state,
     severity: alarmFilters.severity,

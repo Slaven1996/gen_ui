@@ -58,6 +58,22 @@ describe('summarizeDashboardDraft', () => {
     );
   });
 
+  it('takes a fixed period for a chart, and only for a chart', () => {
+    const march = { from: '2025-03-01T00:00:00+01:00', to: '2025-04-01T00:00:00+02:00' };
+    const summary = summarizeDashboardDraft({ widgets: [{ type: 'TIME_SERIES', config: { tagIds: [RESERVOIR_LEVEL], ...march } }] }, known);
+    expect(summary.widgets[0].missing).toEqual([]);
+    expect(() => summarizeDashboardDraft({ widgets: [{ type: 'TAG_VALUE', config: { tagId: RESERVOIR_LEVEL, ...march } }] }, known)).toThrow(
+      /doesn't take from, to/,
+    );
+  });
+
+  it('refuses a period that ends before it starts', () => {
+    const backwards = { from: '2025-04-01T00:00:00+02:00', to: '2025-03-01T00:00:00+01:00' };
+    expect(() =>
+      summarizeDashboardDraft({ widgets: [{ type: 'TIME_SERIES', config: { tagIds: [RESERVOIR_LEVEL], ...backwards } }] }, known),
+    ).toThrow(/must be before its end/);
+  });
+
   it('refuses an id that is not on the lists', () => {
     expect(() => summarizeDashboardDraft({ widgets: [{ type: 'TAG_VALUE', config: { tagId: UNKNOWN } }] }, known)).toThrow(/Unknown tag/);
   });

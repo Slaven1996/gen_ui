@@ -82,17 +82,10 @@ export const WIDGETS: Registry = {
     icon: LineChart,
     defaultTitle: 'Trend',
     defaultConfig: { tagIds: [], range: '24h' },
-    render: (config, bodyHeight) => (
-      <TelemetryChart
-        query={{ tagIds: config.tagIds, range: config.range, interval: config.interval, aggregate: config.aggregate }}
-        chartType={config.chartType}
-        height={Math.max(bodyHeight - 24, 120)}
-      />
+    render: ({ chartType, ...series }, bodyHeight) => (
+      <TelemetryChart query={series} chartType={chartType} height={Math.max(bodyHeight - 24, 120)} />
     ),
-    link: ({ tagIds, range, interval, aggregate, chartType }) => ({
-      to: '/graphs',
-      search: { tagIds, range, interval, aggregate, chartType },
-    }),
+    link: (config) => ({ to: '/graphs', search: config }),
   },
   ALARM_TABLE: {
     label: 'Alarm list',
