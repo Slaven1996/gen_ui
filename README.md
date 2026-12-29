@@ -367,7 +367,7 @@ Haiku 5.5 replaced Haiku 4.5: a 1M-token context window instead of 200K, effort 
 Don't add `temperature`/`topP`/`budgetTokens`: Haiku 5.5 rejects them with a 400. Settings, all with defaults:
 
 - `AI_MAX_OUTPUT_TOKENS` (64000, at most 128000, Haiku 5.5's own limit) caps what Claude writes in one model call (thinking, text and tool calls), not what is sent to it; each tool round is a call of its own.
-- `AI_MAX_STEPS` (10) caps the model↔tool round trips per message. If a round sends nothing new for a minute (`SILENCE_TIMEOUT_MS` in `ai.service.ts`), the answer is cut off as Stop would; one that keeps streaming is never cut.
+- `AI_MAX_STEPS` (15) caps the model↔tool round trips per message. If a round sends nothing new for a minute (`SILENCE_TIMEOUT_MS` in `ai.service.ts`), the answer is cut off as Stop would; one that keeps streaming is never cut.
 - `AI_CONTEXT_LIMIT` (100000, from 10000 up to 100000) is how many tokens a chat may hold before it takes no more questions (the context meter above). Lower it (say 60000) to try the nearly-full and full states quickly.
 - `AI_PICK_LIST_INLINE_MAX` (100; 0 for never) is the longest device, tag or alarm rule list put in the prompt; a longer one is looked up when needed (see [Generative UI](#generative-ui)).
 - `AI_SEND_REASONING` (on) streams a summary of the model's thinking, shown folded under the answer.
